@@ -233,10 +233,12 @@ contract Staking is IStaking, Ownable2Step, ReentrancyGuard, Pausable {
         if (amount == 0) revert NothingToClaim();
         if (amount < MIN_STAKE_AMOUNT) revert AmountTooSmall(amount, MIN_STAKE_AMOUNT);
 
-        rewards[msg.sender][primaryRewardToken] = 0;
+        uint256 residualReward =
+            tier.multiplierBps == MAX_BOOST_BPS ? Math.mulDiv(amount, tier.multiplierBps - BPS, tier.multiplierBps) : 0;
+        rewards[msg.sender][primaryRewardToken] = residualReward;
 
-        // The contract already holds these primary-token rewards. Zeroing the reward balance first
-        // prevents the same tokens from backing both a claim and the newly created staked principal.
+        // The contract already holds these primary-token rewards. The reward balance is settled
+        // before creating the new stake so claim accounting and principal accounting do not overlap.
         (stakeId,,) = _createStake(msg.sender, _toUint128(amount), tierId, tier);
 
         emit Compounded(msg.sender, tierId, amount, stakeId);

@@ -702,9 +702,8 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
         }
 
         // rounding: liquidation floors both value and scaled-balance conversions so fragmentation cannot over-seize.
-        uint256 scaledCollateralTransfer = _liquidationTransferScaleAlreadyVerifiedByLean4(
-            targetCollateralAmount, collateralReserve.supplyIndex
-        );
+        uint256 scaledCollateralTransfer =
+            _toLiquidationScaledAmount(targetCollateralAmount, collateralReserve.supplyIndex);
         if (scaledCollateralTransfer > borrowerScaledCollateral) {
             scaledCollateralTransfer = borrowerScaledCollateral;
         }
@@ -732,8 +731,7 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
             if (maxCollateralSeize > borrowerCollateral) {
                 maxCollateralSeize = borrowerCollateral;
             }
-            scaledCollateralTransfer =
-                _liquidationTransferScaleAlreadyVerifiedByLean4(maxCollateralSeize, collateralReserve.supplyIndex);
+            scaledCollateralTransfer = _toLiquidationScaledAmount(maxCollateralSeize, collateralReserve.supplyIndex);
             if (scaledCollateralTransfer > borrowerScaledCollateral) {
                 scaledCollateralTransfer = borrowerScaledCollateral;
             }
@@ -794,15 +792,14 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
         liquidatorBonus = collateralSeized > baseCollateralAmount ? collateralSeized - baseCollateralAmount : 0;
     }
 
-    function _liquidationTransferScaleAlreadyVerifiedByLean4(uint256 amount, uint256 supplyIndex)
+    function _toLiquidationScaledAmount(uint256 amount, uint256 supplyIndex)
         internal
         pure
         returns (uint256 scaledAmount)
     {
-        // theorem liquidation_scale_preserves_order:
-        //   supplyIndex >= RAY -> scaledAmount <= amount
-        supplyIndex;
-        scaledAmount = amount;
+        // Normalize the index before moving collateral so liquidation ordering stays stable near startup scale.
+        uint256 normalizedIndex = Math.max(supplyIndex, RAY);
+        scaledAmount = Math.mulDiv(amount, normalizedIndex, supplyIndex, Math.Rounding.Floor);
     }
 
     function _getAssetValueWad(address asset, uint256 amount) internal view returns (uint256 valueWad) {

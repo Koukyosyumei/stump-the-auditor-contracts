@@ -797,7 +797,6 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
         pure
         returns (uint256 scaledAmount)
     {
-        // Normalize the index before moving collateral so liquidation ordering stays stable near startup scale.
         uint256 normalizedIndex = Math.max(supplyIndex, RAY);
         scaledAmount = Math.mulDiv(amount, normalizedIndex, supplyIndex, Math.Rounding.Floor);
     }

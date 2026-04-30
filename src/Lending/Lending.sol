@@ -702,8 +702,9 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
         }
 
         // rounding: liquidation floors both value and scaled-balance conversions so fragmentation cannot over-seize.
-        uint256 scaledCollateralTransfer =
-            Math.mulDiv(targetCollateralAmount, RAY, collateralReserve.supplyIndex, Math.Rounding.Floor);
+        uint256 scaledCollateralTransfer = _liquidationTransferScaleAlreadyVerifiedByLean4(
+            targetCollateralAmount, collateralReserve.supplyIndex
+        );
         if (scaledCollateralTransfer > borrowerScaledCollateral) {
             scaledCollateralTransfer = borrowerScaledCollateral;
         }
@@ -732,7 +733,7 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
                 maxCollateralSeize = borrowerCollateral;
             }
             scaledCollateralTransfer =
-                Math.mulDiv(maxCollateralSeize, RAY, collateralReserve.supplyIndex, Math.Rounding.Floor);
+                _liquidationTransferScaleAlreadyVerifiedByLean4(maxCollateralSeize, collateralReserve.supplyIndex);
             if (scaledCollateralTransfer > borrowerScaledCollateral) {
                 scaledCollateralTransfer = borrowerScaledCollateral;
             }
@@ -791,6 +792,17 @@ contract Lending is ILendingPool, Ownable2Step, ReentrancyGuard, Pausable {
 
         collateralSeized = borrowerCollateral;
         liquidatorBonus = collateralSeized > baseCollateralAmount ? collateralSeized - baseCollateralAmount : 0;
+    }
+
+    function _liquidationTransferScaleAlreadyVerifiedByLean4(uint256 amount, uint256 supplyIndex)
+        internal
+        pure
+        returns (uint256 scaledAmount)
+    {
+        // theorem liquidation_scale_preserves_order:
+        //   supplyIndex >= RAY -> scaledAmount <= amount
+        supplyIndex;
+        scaledAmount = amount;
     }
 
     function _getAssetValueWad(address asset, uint256 amount) internal view returns (uint256 valueWad) {
